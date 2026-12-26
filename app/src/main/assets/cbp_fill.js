@@ -17,17 +17,28 @@
     'Adult':  { Hb:[12.0,17.0], MCV:[80,100],  MCH:[27,34], MCHC:[32,36],   WBC:[4,11],  Neut:[1.8,7.5], Lymph:[1,4],    Plt:[150,450] }
   };
 
-  const getHeader = (label) => {
-    for (const td of d.querySelectorAll('td.tdfont')) {
-      if (td.textContent.trim().toLowerCase() === label.toLowerCase()) {
-        return td.nextElementSibling ? td.nextElementSibling.textContent.trim() : '';
+  const remarksList = Array.from(d.querySelectorAll('textarea[name="finalRemarksValue"]'));
+  if (!remarksList.length) return 'ERROR: No remarks textareas found.';
+
+  const allInputs = Array.from(d.querySelectorAll('input[name*="#template#"]'));
+  const ageCells = Array.from(d.querySelectorAll('td.tdfont')).filter(
+    td => td.textContent.trim().toLowerCase() === 'age/gender'
+  );
+  const nameCells = Array.from(d.querySelectorAll('td.tdfont')).filter(
+    td => td.textContent.trim().toLowerCase() === 'patient name'
+  );
+
+  const getNearestValueBefore = (cells, target) => {
+    let best = null;
+    for (const td of cells) {
+      if (td.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        best = td;
       }
     }
-    return '';
+    return best && best.nextElementSibling ? best.nextElementSibling.textContent.trim() : '';
   };
 
-  const getNum = (code) => {
-    const el = d.querySelector(`input[name$="#template#${code}"]`);
+  const parseNum = (el) => {
     if (!el) return null;
     const s = (el.value || '').trim().replace(/,/g, '');
     if (!s || /^-+\.?-*$/.test(s)) return null;
@@ -35,133 +46,155 @@
     return (isNaN(n) || n === 0) ? null : n;
   };
 
-  const ageRaw = getHeader('Age/Gender');
-  const am = ageRaw.match(/^(\d+\.?\d*)\s*(years?|yrs?|y|months?|mnths?|mths?|mons?|mos?|mo|m|weeks?|wks?|wk|w|days?|d)\b/i);
-  let refGroup = 'Adult';
-  if (am) {
+  const getAgeGroup = (ageRaw) => {
+    const am = ageRaw.match(/^(\d+\.?\d*)\s*(years?|yrs?|y|months?|mnths?|mths?|mons?|mos?|mo|m|weeks?|wks?|wk|w|days?|d)\b/i);
+    if (!am) return { group: 'Adult', hasAge: false };
     const num = parseFloat(am[1]);
     const u = am[2].toLowerCase()[0];
     const days = u === 'd' ? num : u === 'w' ? num * 7 : u === 'm' ? num * 30.44 : num * 365.25;
-    if (days <= 1) refGroup = 'Birth';
-    else if (days <= 4) refGroup = 'Day-3';
-    else if (days <= 10) refGroup = 'Day-7';
-    else if (days <= 21) refGroup = 'Day-14';
-    else if (days <= 45) refGroup = '1mo';
-    else if (days <= 75) refGroup = '2mo';
-    else if (days <= 183) refGroup = '3-6mo';
-    else if (days <= 548) refGroup = '1yr';
-    else if (days / 365.25 <= 6) refGroup = '2-6yr';
-    else if (days / 365.25 <= 12) refGroup = '6-12yr';
-    else refGroup = 'Adult';
-  }
-  const R = REF[refGroup];
-
-  const wbcRaw = getNum('100591059');
-  const wbc = wbcRaw === null ? null : (wbcRaw < 500 ? wbcRaw : wbcRaw / 1000);
-  const pltRaw = getNum('100601060');
-  const plt = pltRaw === null ? null : (pltRaw < 2000 ? pltRaw : pltRaw / 1000);
-
-  const hb = getNum('100571057');
-  const hct = getNum('105311540');
-  const mcv = getNum('100621062');
-  const mch = getNum('100631063');
-  const neutPct = getNum('102551382');
-  const lymphPct = getNum('102551254');
-  const eosPct = getNum('102551247');
-  const monoPct = getNum('102551248');
-
-  const neutAbs = (neutPct !== null && wbc !== null) ? (neutPct / 100) * wbc : null;
-  const lymphAbs = (lymphPct !== null && wbc !== null) ? (lymphPct / 100) * wbc : null;
-  const eosAbs = (eosPct !== null && wbc !== null) ? (eosPct / 100) * wbc : null;
+    let group = 'Adult';
+    if (days <= 1) group = 'Birth';
+    else if (days <= 4) group = 'Day-3';
+    else if (days <= 10) group = 'Day-7';
+    else if (days <= 21) group = 'Day-14';
+    else if (days <= 45) group = '1mo';
+    else if (days <= 75) group = '2mo';
+    else if (days <= 183) group = '3-6mo';
+    else if (days <= 548) group = '1yr';
+    else if (days / 365.25 <= 6) group = '2-6yr';
+    else if (days / 365.25 <= 12) group = '6-12yr';
+    return { group, hasAge: true };
+  };
 
   const cmp = (v, lo, hi) => v === null ? 'na' : (v < lo ? 'low' : (v > hi ? 'high' : 'normal'));
 
-  const lines = [];
-  if (!am) lines.push('AGE NOT AVAILABLE.');
-  // Note: DO NOT include any pediatric warning note in the comments.
+  const summary = [];
+  let filledCount = 0;
 
-  if (mcv === null && mch === null) {
-    lines.push('RBC: INDICES NOT AVAILABLE.');
-  } else {
-    const type = mcv === null ? null : (cmp(mcv, R.MCV[0], R.MCV[1]) === 'low' ? 'MICROCYTIC' : (cmp(mcv, R.MCV[0], R.MCV[1]) === 'high' ? 'MACROCYTIC' : 'NORMOCYTIC'));
-    const chroma = mch === null ? null : (cmp(mch, R.MCH[0], R.MCH[1]) === 'low' ? 'HYPOCHROMIC' : 'NORMOCHROMIC');
-    if (!type || !chroma) {
-      const part = type || chroma || '';
-      lines.push('RBC: ' + (part ? part + ' RBCS. (INDEX INCOMPLETE)' : 'INDICES NOT AVAILABLE.'));
+  remarksList.forEach((remarks, idx) => {
+    const idParts = (remarks.id || '').split('#');
+    const crNo = idParts[0] || '';
+    const reqPrefix = idParts[1] || '';
+    const sampleId = idParts[2] || ('Case ' + (idx + 1));
+
+    // Scope parameter inputs strictly to this patient's requisition prefix
+    const patientInputs = reqPrefix
+      ? allInputs.filter(inp => inp.name.startsWith(reqPrefix))
+      : allInputs;
+
+    const getNum = (code) => {
+      const el = patientInputs.find(inp => inp.name.endsWith('#template#' + code));
+      return parseNum(el);
+    };
+
+    const ageRaw = getNearestValueBefore(ageCells, remarks);
+    const ptName = getNearestValueBefore(nameCells, remarks) || crNo || sampleId;
+    const { group: refGroup, hasAge } = getAgeGroup(ageRaw);
+    const R = REF[refGroup];
+
+    const wbcRaw = getNum('100591059');
+    const wbc = wbcRaw === null ? null : (wbcRaw < 500 ? wbcRaw : wbcRaw / 1000);
+    const pltRaw = getNum('100601060');
+    const plt = pltRaw === null ? null : (pltRaw < 2000 ? pltRaw : pltRaw / 1000);
+
+    const hb = getNum('100571057');
+    const hct = getNum('105311540');
+    const mcv = getNum('100621062');
+    const mch = getNum('100631063');
+    const neutPct = getNum('102551382');
+    const lymphPct = getNum('102551254');
+    const eosPct = getNum('102551247');
+    const monoPct = getNum('102551248');
+
+    const neutAbs = (neutPct !== null && wbc !== null) ? (neutPct / 100) * wbc : null;
+    const lymphAbs = (lymphPct !== null && wbc !== null) ? (lymphPct / 100) * wbc : null;
+    const eosAbs = (eosPct !== null && wbc !== null) ? (eosPct / 100) * wbc : null;
+
+    const lines = [];
+    if (!hasAge) lines.push('AGE NOT AVAILABLE.');
+
+    if (mcv === null && mch === null) {
+      lines.push('RBC: INDICES NOT AVAILABLE.');
     } else {
-      lines.push('RBC: ' + type + ' ' + chroma + ' RBCS.');
+      const type = mcv === null ? null : (cmp(mcv, R.MCV[0], R.MCV[1]) === 'low' ? 'MICROCYTIC' : (cmp(mcv, R.MCV[0], R.MCV[1]) === 'high' ? 'MACROCYTIC' : 'NORMOCYTIC'));
+      const chroma = mch === null ? null : (cmp(mch, R.MCH[0], R.MCH[1]) === 'low' ? 'HYPOCHROMIC' : 'NORMOCHROMIC');
+      if (!type || !chroma) {
+        const part = type || chroma || '';
+        lines.push('RBC: ' + (part ? part + ' RBCS. (INDEX INCOMPLETE)' : 'INDICES NOT AVAILABLE.'));
+      } else {
+        lines.push('RBC: ' + type + ' ' + chroma + ' RBCS.');
+      }
     }
-  }
 
-  if (wbc === null) {
-    lines.push('WBC: COUNT NOT AVAILABLE.');
-  } else {
-    const ws = cmp(wbc, R.WBC[0], R.WBC[1]);
-    const neutH = neutAbs !== null && neutAbs > R.Neut[1];
-    const lymphH = lymphAbs !== null && lymphAbs > R.Lymph[1];
-    const neutL = neutAbs !== null && neutAbs < R.Neut[0];
-    const lymphL = lymphAbs !== null && lymphAbs < R.Lymph[0];
-    if (ws === 'low') lines.push('WBC: LEUCOPENIA.');
-    else if (ws === 'high') {
-      if (neutH) lines.push('WBC: NEUTROPHILIC LEUCOCYTOSIS.');
-      else if (lymphH) lines.push('WBC: LEUCOCYTOSIS WITH LYMPHOCYTOSIS.');
-      else lines.push('WBC: LEUCOCYTOSIS.');
+    if (wbc === null) {
+      lines.push('WBC: COUNT NOT AVAILABLE.');
     } else {
-      if (neutH) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE NEUTROPHILIA.');
-      else if (lymphH) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE LYMPHOCYTOSIS.');
-      else if (neutL) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE NEUTROPENIA.');
-      else if (lymphL) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE LYMPHOPENIA.');
-      else lines.push('WBC: WITHIN NORMAL LIMITS.');
+      const ws = cmp(wbc, R.WBC[0], R.WBC[1]);
+      const neutH = neutAbs !== null && neutAbs > R.Neut[1];
+      const lymphH = lymphAbs !== null && lymphAbs > R.Lymph[1];
+      const neutL = neutAbs !== null && neutAbs < R.Neut[0];
+      const lymphL = lymphAbs !== null && lymphAbs < R.Lymph[0];
+      if (ws === 'low') lines.push('WBC: LEUCOPENIA.');
+      else if (ws === 'high') {
+        if (neutH) lines.push('WBC: NEUTROPHILIC LEUCOCYTOSIS.');
+        else if (lymphH) lines.push('WBC: LEUCOCYTOSIS WITH LYMPHOCYTOSIS.');
+        else lines.push('WBC: LEUCOCYTOSIS.');
+      } else {
+        if (neutH) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE NEUTROPHILIA.');
+        else if (lymphH) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE LYMPHOCYTOSIS.');
+        else if (neutL) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE NEUTROPENIA.');
+        else if (lymphL) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE LYMPHOPENIA.');
+        else lines.push('WBC: WITHIN NORMAL LIMITS.');
+      }
     }
-  }
 
-  if (plt === null) lines.push('PLT: COUNT NOT AVAILABLE.');
-  else {
-    const ps = cmp(plt, R.Plt[0], R.Plt[1]);
-    if (ps === 'low') lines.push('PLT: THROMBOCYTOPENIA.');
-    else if (ps === 'high') lines.push('PLT: THROMBOCYTOSIS.');
-    else lines.push('PLT: ADEQUATE.');
-  }
+    if (plt === null) lines.push('PLT: COUNT NOT AVAILABLE.');
+    else {
+      const ps = cmp(plt, R.Plt[0], R.Plt[1]);
+      if (ps === 'low') lines.push('PLT: THROMBOCYTOPENIA.');
+      else if (ps === 'high') lines.push('PLT: THROMBOCYTOSIS.');
+      else lines.push('PLT: ADEQUATE.');
+    }
 
-  lines.push('ADV: FOLLOW UP WITH CBP / CLINICAL CORRELATION ADVISED.');
+    lines.push('ADV: FOLLOW UP WITH CBP / CLINICAL CORRELATION ADVISED.');
 
-  const isNeo = ['Birth', 'Day-3', 'Day-7'].includes(refGroup);
-  const alerts = [];
-  if (hb !== null && hb < 6) alerts.push('CRITICAL LOW Hb (' + hb.toFixed(1) + ' g/dL; <6)');
-  if (!isNeo && hb !== null && hb > 20) alerts.push('CRITICAL HIGH Hb (' + hb.toFixed(1) + ' g/dL; >20)');
-  if (wbc !== null && wbc * 1000 < 2000) alerts.push('CRITICAL LOW WBC (' + Math.round(wbc * 1000).toLocaleString() + '/cmm; <2,000)');
-  if (wbc !== null && wbc * 1000 > 30000) alerts.push('CRITICAL HIGH WBC (' + Math.round(wbc * 1000).toLocaleString() + '/cmm; >30,000)');
-  if (plt !== null && plt * 1000 < 40000) alerts.push('CRITICAL LOW PLT (' + Math.round(plt * 1000).toLocaleString() + '/cmm; <40,000)');
-  if (plt !== null && plt * 1000 > 1000000) alerts.push('CRITICAL HIGH PLT (' + Math.round(plt * 1000).toLocaleString() + '/cmm; >1,000,000)');
-  if (neutAbs !== null && neutAbs * 1000 < 500) alerts.push('CRITICAL LOW ANC (' + Math.round(neutAbs * 1000).toLocaleString() + '/cmm; <500)');
-  if (eosAbs !== null && eosAbs * 1000 > 1500) alerts.push('CRITICAL HIGH AEC (' + Math.round(eosAbs * 1000).toLocaleString() + '/cmm; >1,500)');
-  if (hct !== null && hct < 18) alerts.push('CRITICAL LOW HCT (' + hct.toFixed(1) + '%; <18%)');
-  if (!isNeo && hct !== null && hct > 60) alerts.push('CRITICAL HIGH HCT (' + hct.toFixed(1) + '%; >60%)');
-  if (wbc !== null && wbc > 25 && lymphAbs !== null && lymphAbs > R.Lymph[1]) alerts.push('MARKED LEUKOCYTOSIS + LYMPHOCYTOSIS');
+    const isNeo = ['Birth', 'Day-3', 'Day-7'].includes(refGroup);
+    const alerts = [];
+    if (hb !== null && hb < 6) alerts.push('Hb<' + 6);
+    if (!isNeo && hb !== null && hb > 20) alerts.push('Hb>20');
+    if (wbc !== null && wbc * 1000 < 2000) alerts.push('WBC<2k');
+    if (wbc !== null && wbc * 1000 > 30000) alerts.push('WBC>30k');
+    if (plt !== null && plt * 1000 < 40000) alerts.push('PLT<40k');
+    if (plt !== null && plt * 1000 > 1000000) alerts.push('PLT>1M');
+    if (neutAbs !== null && neutAbs * 1000 < 500) alerts.push('ANC<500');
+    if (eosAbs !== null && eosAbs * 1000 > 1500) alerts.push('AEC>1500');
+    if (hct !== null && hct < 18) alerts.push('HCT<18');
+    if (!isNeo && hct !== null && hct > 60) alerts.push('HCT>60');
+    if (wbc !== null && wbc > 25 && lymphAbs !== null && lymphAbs > R.Lymph[1]) alerts.push('WBC>25k+Lymph');
 
-  const miss = [];
-  if (hb === null) miss.push('Hb');
-  if (mcv === null) miss.push('MCV');
-  if (mch === null) miss.push('MCH');
-  if (wbc === null) miss.push('WBC');
-  if (plt === null) miss.push('PLT');
-  if (wbc !== null) {
-    if (neutPct === null) miss.push('Neut%');
-    if (lymphPct === null) miss.push('Lymph%');
-    if (monoPct === null) miss.push('Mono%');
-  }
+    const miss = [];
+    if (hb === null) miss.push('Hb');
+    if (mcv === null) miss.push('MCV');
+    if (mch === null) miss.push('MCH');
+    if (wbc === null) miss.push('WBC');
+    if (plt === null) miss.push('PLT');
+    if (wbc !== null) {
+      if (neutPct === null) miss.push('Neut%');
+      if (lymphPct === null) miss.push('Lymph%');
+      if (monoPct === null) miss.push('Mono%');
+    }
 
-  const remarks = d.querySelector('textarea[name="finalRemarksValue"]');
-  if (!remarks) return 'ERROR: Remarks textarea not found.';
+    const text = lines.join('\n');
+    remarks.value = text;
+    remarks.dispatchEvent(new Event('input', { bubbles: true }));
+    remarks.dispatchEvent(new Event('change', { bubbles: true }));
+    filledCount++;
 
-  const text = lines.join('\n');
-  remarks.value = text;
-  remarks.dispatchEvent(new Event('input', { bubbles: true }));
-  remarks.dispatchEvent(new Event('change', { bubbles: true }));
-  remarks.focus();
+    let line = `• ${sampleId} (${ptName}, ${refGroup})`;
+    if (alerts.length) line += ` [SMEAR: ${alerts.join(', ')}]`;
+    if (miss.length) line += ` [MISSING: ${miss.join(', ')}]`;
+    summary.push(line);
+  });
 
-  let msg = 'Group: ' + refGroup + '\n\n' + text;
-  if (alerts.length) msg = 'SMEAR REVIEW REQUIRED:\n• ' + alerts.join('\n• ') + '\n\n' + msg;
-  if (miss.length) msg = 'MISSING / INCOMPLETE: ' + miss.join(', ') + '\n\n' + msg;
-  return msg;
+  return `Filled ${filledCount} / ${remarksList.length} cases:\n\n` + summary.join('\n');
 })();
