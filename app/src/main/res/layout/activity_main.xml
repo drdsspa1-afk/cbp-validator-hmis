@@ -28,23 +28,25 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <com.google.android.material.floatingactionbutton.SmallFloatingActionButton
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fabHome"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
             android:contentDescription="@string/home_login"
             app:backgroundTint="?attr/colorSecondaryContainer"
+            app:fabSize="mini"
             app:srcCompat="@drawable/ic_home"
             app:tint="?attr/colorOnSecondaryContainer" />
 
-        <com.google.android.material.floatingactionbutton.SmallFloatingActionButton
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fabReload"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
             android:contentDescription="@string/reload_page"
             app:backgroundTint="?attr/colorSecondaryContainer"
+            app:fabSize="mini"
             app:srcCompat="@drawable/ic_refresh"
             app:tint="?attr/colorOnSecondaryContainer" />
 
