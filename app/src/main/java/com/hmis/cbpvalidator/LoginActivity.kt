@@ -60,14 +60,14 @@ class LoginActivity : AppCompatActivity() {
         }
 
         val username = binding.etUsername.text?.toString()?.trim().orEmpty()
-        val password = binding.etPassword.text?.toString().orEmpty()
+        val password = binding.etPassword.text?.toString()?.trim().orEmpty()
 
         when {
-            username == PUBLIC_USER && password == PUBLIC_PASS -> {
+            username.equals(PUBLIC_USER, ignoreCase = true) && password == PUBLIC_PASS -> {
                 startActivity(Intent(this, MainActivity::class.java))
                 finish()
             }
-            username == DEV_USER && password == DEV_PASS -> {
+            username.equals(DEV_USER, ignoreCase = true) && password == DEV_PASS -> {
                 startActivity(Intent(this, DevDashboardActivity::class.java))
                 finish()
             }
