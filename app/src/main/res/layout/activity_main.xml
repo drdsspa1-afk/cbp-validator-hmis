@@ -51,14 +51,25 @@
             app:tint="?attr/colorOnSecondaryContainer" />
 
         <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+            android:id="@+id/fabScreenSmears"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:text="@string/screen_smears"
+            android:textColor="@android:color/white"
+            app:backgroundTint="#da3633"
+            app:icon="@drawable/ic_screen_smears"
+            app:iconTint="@android:color/white" />
+
+        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
             android:id="@+id/fabCbpFill"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/cbp_fill"
-            android:textColor="?attr/colorOnPrimaryContainer"
-            app:backgroundTint="?attr/colorPrimaryContainer"
+            android:textColor="@android:color/white"
+            app:backgroundTint="#2d7dd2"
             app:icon="@drawable/ic_cbp_fill"
-            app:iconTint="?attr/colorOnPrimaryContainer" />
+            app:iconTint="@android:color/white" />
 
     </LinearLayout>
 

@@ -31,6 +31,10 @@ class MainActivity : AppCompatActivity() {
         assets.open("cbp_fill.js").bufferedReader().use { it.readText() }
     }
 
+    private val screenSmearsScript: String by lazy {
+        assets.open("screen_smears.js").bufferedReader().use { it.readText() }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -175,12 +179,16 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupControls() {
         binding.fabCbpFill.setOnClickListener {
-            runCbpFill()
+            runJsAndShowDialog(cbpFillScript, R.string.cbp_result_title)
         }
 
         binding.fabCbpFill.setOnLongClickListener { anchor ->
             showQuickMenu(anchor)
             true
+        }
+
+        binding.fabScreenSmears.setOnClickListener {
+            runJsAndShowDialog(screenSmearsScript, R.string.smear_result_title)
         }
 
         binding.fabReload.setOnClickListener {
@@ -213,11 +221,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun runCbpFill() {
-        binding.webView.evaluateJavascript(cbpFillScript) { rawResult ->
+    private fun runJsAndShowDialog(script: String, titleResId: Int) {
+        binding.webView.evaluateJavascript(script) { rawResult ->
             val decoded = decodeJsResult(rawResult)
             MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.cbp_result_title)
+                .setTitle(titleResId)
                 .setMessage(decoded)
                 .setPositiveButton(R.string.ok, null)
                 .show()

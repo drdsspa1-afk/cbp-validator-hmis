@@ -1,9 +1,11 @@
 <resources>
     <string name="app_name">CBP Validator HMIS</string>
     <string name="cbp_fill">CBP Fill</string>
+    <string name="screen_smears">Screen Smears</string>
     <string name="reload_page">Reload</string>
     <string name="home_login">Home / Login</string>
     <string name="cbp_result_title">CBP Validation Result</string>
+    <string name="smear_result_title">Smear Screen Result</string>
     <string name="ok">OK</string>
     <string name="menu_reload">Reload Page</string>
     <string name="menu_home">Return to Login / Home</string>
