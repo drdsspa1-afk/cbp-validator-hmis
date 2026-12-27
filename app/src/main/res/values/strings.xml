@@ -9,4 +9,21 @@
     <string name="ok">OK</string>
     <string name="menu_reload">Reload Page</string>
     <string name="menu_home">Return to Login / Home</string>
+    <string name="logout">Logout</string>
+
+    <string name="login_subtitle">Sign in to continue</string>
+    <string name="username_hint">Username</string>
+    <string name="password_hint">Password</string>
+    <string name="sign_in">Sign In</string>
+    <string name="disclaimer_checkbox_text">I acknowledge that automated draft comments may contain errors and must be independently verified before validating. Neither the developer nor this app is liable for inaccuracies.</string>
+    <string name="error_disclaimer_required">Please acknowledge the disclaimer before signing in.</string>
+    <string name="error_invalid_credentials">Invalid username or password.</string>
+
+    <string name="dev_dashboard_title">Developer Dashboard</string>
+    <string name="launch_hmis">Launch HMIS</string>
+    <string name="custom_url_hint">Custom URL (https://...)</string>
+    <string name="open_custom_url">Open Custom URL</string>
+    <string name="webview_devtools">WebView DevTools</string>
+    <string name="device_id_label">Device ID</string>
+    <string name="error_invalid_url">Enter a valid http:// or https:// URL.</string>
 </resources>

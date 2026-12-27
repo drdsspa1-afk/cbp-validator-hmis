@@ -41,15 +41,23 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         applyWindowInsets()
+        applyDevToolsPreference()
         setupWebView()
         setupControls()
         setupBackNavigation()
 
+        val startUrl = intent.getStringExtra(EXTRA_START_URL) ?: HMIS_URL
         if (savedInstanceState != null) {
             binding.webView.restoreState(savedInstanceState)
         } else {
-            binding.webView.loadUrl(HMIS_URL)
+            binding.webView.loadUrl(startUrl)
         }
+    }
+
+    private fun applyDevToolsPreference() {
+        val prefs = getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE)
+        val enabled = prefs.getBoolean(LoginActivity.KEY_DEVTOOLS_ENABLED, false)
+        WebView.setWebContentsDebuggingEnabled(enabled)
     }
 
     private fun applyWindowInsets() {
@@ -202,12 +210,17 @@ class MainActivity : AppCompatActivity() {
         binding.fabHome.setOnClickListener {
             binding.webView.loadUrl(HMIS_URL)
         }
+
+        binding.btnLogout.setOnClickListener {
+            logout()
+        }
     }
 
     private fun showQuickMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
             menu.add(0, MENU_RELOAD, 0, R.string.menu_reload)
             menu.add(0, MENU_HOME, 1, R.string.menu_home)
+            menu.add(0, MENU_LOGOUT, 2, R.string.logout)
             setOnMenuItemClickListener { item ->
                 when (item.itemId) {
                     MENU_RELOAD -> {
@@ -218,11 +231,25 @@ class MainActivity : AppCompatActivity() {
                         binding.webView.loadUrl(HMIS_URL)
                         true
                     }
+                    MENU_LOGOUT -> {
+                        logout()
+                        true
+                    }
                     else -> false
                 }
             }
             show()
         }
+    }
+
+    private fun logout() {
+        getSharedPreferences(LoginActivity.PREFS_NAME, MODE_PRIVATE).edit().clear().apply()
+        WebView.setWebContentsDebuggingEnabled(false)
+        val intent = Intent(this, LoginActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        startActivity(intent)
+        finish()
     }
 
     private fun runJsAndShowDialog(script: String, titleResId: Int) {
@@ -276,8 +303,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        const val EXTRA_START_URL = "extra_start_url"
         private const val HMIS_URL = "https://tgehmis.dcservices.in/AHIMSG5/hissso/loginLogin"
         private const val MENU_RELOAD = 1
         private const val MENU_HOME = 2
+        private const val MENU_LOGOUT = 3
     }
 }
