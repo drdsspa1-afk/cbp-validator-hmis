@@ -20,6 +20,8 @@
   const remarksList = Array.from(d.querySelectorAll('textarea[name="finalRemarksValue"]'));
   if (!remarksList.length) return 'ERROR: No remarks textareas found.';
 
+  const DISCLAIMER = '\n\n---\nDisclaimer: Automated draft comments may contain errors. Always verify all values and remarks before validating. Neither the developer nor this app is liable for inaccuracies.';
+
   const allInputs = Array.from(d.querySelectorAll('input[name*="#template#"]'));
   const ageCells = Array.from(d.querySelectorAll('td.tdfont')).filter(
     td => td.textContent.trim().toLowerCase() === 'age/gender'
@@ -134,26 +136,32 @@
       const lymphH = lymphAbs !== null && lymphAbs > R.Lymph[1];
       const neutL = neutAbs !== null && neutAbs < R.Neut[0];
       const lymphL = lymphAbs !== null && lymphAbs < R.Lymph[0];
-      if (ws === 'low') lines.push('WBC: LEUCOPENIA.');
+      if (ws === 'low') lines.push('WBC: Leucopenia.');
       else if (ws === 'high') {
-        if (neutH) lines.push('WBC: NEUTROPHILIC LEUCOCYTOSIS.');
-        else if (lymphH) lines.push('WBC: LEUCOCYTOSIS WITH LYMPHOCYTOSIS.');
-        else lines.push('WBC: LEUCOCYTOSIS.');
+        if (neutH) lines.push('WBC: Neutrophilic Leucocytosis.');
+        else if (lymphH) lines.push('WBC: Leucocytosis with Lymphocytosis.');
+        else lines.push('WBC: Leucocytosis.');
       } else {
-        if (neutH) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE NEUTROPHILIA.');
-        else if (lymphH) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE LYMPHOCYTOSIS.');
-        else if (neutL) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE NEUTROPENIA.');
-        else if (lymphL) lines.push('WBC: WITHIN NORMAL LIMITS WITH RELATIVE LYMPHOPENIA.');
-        else lines.push('WBC: WITHIN NORMAL LIMITS.');
+        if (neutH) lines.push('WBC: Within normal limits with relative neutrophilia.');
+        else if (lymphH) lines.push('WBC: Within normal limits with relative lymphocytosis.');
+        else if (neutL) lines.push('WBC: Within normal limits with relative neutropenia.');
+        else if (lymphL) lines.push('WBC: Within normal limits with relative lymphopenia.');
+        else lines.push('WBC: Within normal limits.');
       }
     }
 
     if (plt === null) lines.push('PLT: COUNT NOT AVAILABLE.');
-    else {
+    else if (refGroup === 'Adult') {
+      if (plt > 450) lines.push('PLT: Thrombocytosis.');
+      else if (plt >= 150) lines.push('PLT: Adequate.');
+      else if (plt >= 100) lines.push('PLT: Mild Thrombocytopenia.');
+      else if (plt >= 50) lines.push('PLT: Moderate Thrombocytopenia.');
+      else lines.push('PLT: Severe Thrombocytopenia.');
+    } else {
       const ps = cmp(plt, R.Plt[0], R.Plt[1]);
-      if (ps === 'low') lines.push('PLT: THROMBOCYTOPENIA.');
-      else if (ps === 'high') lines.push('PLT: THROMBOCYTOSIS.');
-      else lines.push('PLT: ADEQUATE.');
+      if (ps === 'low') lines.push('PLT: Thrombocytopenia.');
+      else if (ps === 'high') lines.push('PLT: Thrombocytosis.');
+      else lines.push('PLT: Adequate.');
     }
 
     lines.push('ADV: FOLLOW UP WITH CBP / CLINICAL CORRELATION ADVISED.');
@@ -184,6 +192,17 @@
       if (monoPct === null) miss.push('Mono%');
     }
 
+    if (alerts.length > 0) {
+      remarks.style.backgroundColor = '#ffe5e5';
+      remarks.style.outline = '2px solid #da3633';
+      let line = `• ${sampleId} (${ptName}, ${refGroup}) [SKIPPED — SMEAR: ${alerts.join(', ')}]`;
+      if (miss.length) line += ` [MISSING: ${miss.join(', ')}]`;
+      summary.push(line);
+      return;
+    }
+
+    remarks.style.backgroundColor = '';
+    remarks.style.outline = '';
     const text = lines.join('\n');
     remarks.value = text;
     remarks.dispatchEvent(new Event('input', { bubbles: true }));
@@ -191,10 +210,9 @@
     filledCount++;
 
     let line = `• ${sampleId} (${ptName}, ${refGroup})`;
-    if (alerts.length) line += ` [SMEAR: ${alerts.join(', ')}]`;
     if (miss.length) line += ` [MISSING: ${miss.join(', ')}]`;
     summary.push(line);
   });
 
-  return `Filled ${filledCount} / ${remarksList.length} cases:\n\n` + summary.join('\n');
+  return `Filled ${filledCount} / ${remarksList.length} cases:\n\n` + summary.join('\n') + DISCLAIMER;
 })();
