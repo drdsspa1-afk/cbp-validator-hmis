@@ -2,6 +2,7 @@ package com.hmis.cbpvalidator
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.webkit.CookieManager
@@ -82,6 +83,9 @@ class MainActivity : AppCompatActivity() {
         cookieManager.setAcceptThirdPartyCookies(binding.webView, true)
 
         binding.webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            binding.webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+        }
 
         binding.webView.settings.apply {
             cacheMode = WebSettings.LOAD_DEFAULT
@@ -96,6 +100,7 @@ class MainActivity : AppCompatActivity() {
             useWideViewPort = true
             offscreenPreRaster = true
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            setSupportMultipleWindows(false)
             javaScriptCanOpenWindowsAutomatically = true
         }
 
@@ -124,14 +129,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                if (newProgress in 1..99) {
-                    binding.progressBar.visibility = View.VISIBLE
-                    binding.progressBar.progress = newProgress
-                } else {
-                    binding.progressBar.visibility = View.GONE
-                }
-            }
 
             override fun onJsAlert(
                 view: WebView?,
